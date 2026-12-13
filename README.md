@@ -40,7 +40,7 @@ Heroines (the player character) are tagged on import: KoiLog "protagonist", VNDB
 - Lists autosave in the browser; **More → Save list to file** keeps a copy.
 
 ## Export
-8 styles (Pastel, Noir gold, Classic, Minimal, Neon, Washi, Midnight, Arcade), 17 sizes (auto-height widths 1000–3200, social posts and stories, wallpapers, A4 print), PNG / JPEG / WebP, 1–2× density, optional names. Works for both tier lists and Venn diagrams.
+8 styles (Pastel, Noir gold, Classic, Minimal, Neon, Washi, Midnight, Arcade), 17 sizes (auto-height widths 1000–3200, social posts and stories, wallpapers, A4 print), PNG / JPEG / WebP, 1–2× density, optional names. Rank label panels grow to fit the longest rank name (no more cut-off "Soulmate" on narrow styles), and **Rank label side padding** adds more room on both sides. Works for both tier lists and Venn diagrams.
 
 ## Why a local server and not a bare `.html`
 KoiLog's API rejects requests from other origins and its pictures aren't canvas-safe, so `server.py` proxies the API and images (`/proxy/koilog`, `/proxy/img`). VNDB is called straight from the page. This also means the site can't run from plain static hosting such as GitHub Pages without a proxy in front of it.

@@ -538,8 +538,19 @@ async function renderTierImage(canvas, o) {
   const shown = rows.filter((r) => r.items.length || !o.hideEmpty);
   const total = shown.reduce((s, r) => s + r.items.length, 0);
 
-  const pad = T.pad * k, labelW = T.labelW * k, rowPad = T.rowPad * k, rowGap = T.rowGap * k, gap = 10 * k;
+  const pad = T.pad * k, rowPad = T.rowPad * k, rowGap = T.rowGap * k, gap = 10 * k;
   const hm = headerMetrics(T, o, k), footH = hm.footH, top = hm.top;
+  // Rank label panels grow to fit the longest rank name (plus room on both sides), instead of the
+  // fixed per-style width that used to cut names like "Soulmate" short. o.labelPad adds extra width.
+  const labelGap = 12 * k, labelSidePad = Math.max(0, Math.min(160, +o.labelPad || 0)) * k;
+  const labelInset = ({ block: 8, rule: 22, outline: 10, stamp: 6 })[T.labelStyle] || 0; // mirrors the drawing below
+  const labelFsFor = (name) => Math.round((name.length > 9 ? 17 : name.length > 4 ? 26 : name.length > 2 ? 40 : 56) * k * (T.mono ? 0.55 : 1));
+  const measurer = document.createElement("canvas").getContext("2d");
+  let labelTextW = 0;
+  for (const r of shown) { measurer.font = `700 ${labelFsFor(r.name)}px ${T.labelFont}`; labelTextW = Math.max(labelTextW, measurer.measureText(r.name).width); }
+  const autoLabelW = Math.max(T.labelW * k, labelTextW + labelInset * k + labelGap * 2 + 2 * k);
+  const labelW = Math.min(autoLabelW + labelSidePad * 2, Math.max(T.labelW * k, W * 0.42));   // never eat more than ~42% of the picture
+  const labelDrawGap = labelGap + labelSidePad;
   const innerW = W - pad * 2 - labelW - rowPad * 2;
   const ratio = state.kind === "games" ? 1.42 : 1.25;
   const namesN = +o.names;
@@ -596,17 +607,21 @@ async function renderTierImage(canvas, o) {
     else if (T.labelStyle === "outline") { c.fillStyle = row.color + "22"; c.strokeStyle = row.color; c.lineWidth = 2 * k; c.shadowColor = row.color; c.shadowBlur = 12 * k; rr(c, x0 + 10 * k, y + 10 * k, labelW - 10 * k, h - 20 * k, 8 * k); c.fill(); c.stroke(); lx0 = x0 + 10 * k; lw = labelW - 10 * k; }
     else if (T.labelStyle === "stamp") { c.fillStyle = "#000"; c.fillRect(x0 + 6 * k, y + 6 * k, labelW - 6 * k + 6 * k, h - 12 * k + 6 * k); c.fillStyle = row.color; c.fillRect(x0 + 6 * k, y + 6 * k, labelW - 6 * k, h - 12 * k); c.strokeStyle = "#fff"; c.lineWidth = 3 * k; c.strokeRect(x0 + 6 * k, y + 6 * k, labelW - 6 * k, h - 12 * k); lx0 = x0 + 6 * k; lw = labelW - 6 * k; }
     c.restore();
-    const lcx = lx0 + lw / 2, label = row.name, mono = !!T.mono, maxLW = lw - 24 * k;
-    const base = label.length > 9 ? 17 : label.length > 4 ? 26 : label.length > 2 ? 40 : 56;
-    const fs = Math.round(base * k * (mono ? 0.55 : 1));
+    const lcx = lx0 + lw / 2, label = row.name, maxLW = Math.max(16 * k, lw - labelDrawGap * 2);
+    let fs = labelFsFor(label);
     c.fillStyle = T.labelStyle === "rule" || T.labelStyle === "outline" ? row.color : ink;
     c.font = `700 ${fs}px ${T.labelFont}`; c.textAlign = "center"; c.textBaseline = "middle";
     if (c.measureText(label).width > maxLW && label.includes(" ")) {
-      const words = label.split(" "), lines = []; let cur = "";
-      for (const w of words) { const nx = cur ? `${cur} ${w}` : w; if (c.measureText(nx).width > maxLW && cur) { lines.push(cur); cur = w; } else cur = nx; }
-      lines.push(cur); const lh = fs * 1.2;
+      const wrap = () => { const words = label.split(" "), out = []; let cur = ""; for (const w of words) { const nx = cur ? `${cur} ${w}` : w; if (c.measureText(nx).width > maxLW && cur) { out.push(cur); cur = w; } else cur = nx; } out.push(cur); return out; };
+      let lines = wrap();
+      while (fs > 8 && (lines.length > 4 || lines.some((ln) => c.measureText(ln).width > maxLW))) { fs -= 1; c.font = `700 ${fs}px ${T.labelFont}`; lines = wrap(); }
+      const lh = fs * 1.2;
       lines.slice(0, 4).forEach((ln, i, a) => c.fillText(fit(c, ln, maxLW), lcx, y + h / 2 + (i - (a.length - 1) / 2) * lh));
-    } else c.fillText(fit(c, label, maxLW), lcx, y + h / 2);
+    } else {
+      // only reachable when the panel is capped: shrink a long single word a little rather than cut it off
+      while (c.measureText(label).width > maxLW && fs > 8) { fs -= 1; c.font = `700 ${fs}px ${T.labelFont}`; }
+      c.fillText(fit(c, label, maxLW), lcx, y + h / 2);
+    }
 
     // cards
     const ax = x0 + labelW + rowPad + (T.labelStyle === "block" ? 6 * k : 0);
@@ -649,7 +664,7 @@ function drawCard(c, img, x, y, w, h, r, T, label, k) {
 function openTierExport() {
   const dlg = $("#exportDlg");
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(EXPORT_KEY)) || {}; } catch (e) { /* ignore */ }
-  const o = { fx: "gala", style: "pastel", title: state.name, subtitle: "", footer: "", size: "auto:1600", card: "100", names: "1", hideEmpty: true, pool: false, scale: "1", fmt: "png", titleScale: 100, subScale: 100, headGap: 100, ...saved };
+  const o = { fx: "gala", style: "pastel", title: state.name, subtitle: "", footer: "", size: "auto:1600", card: "100", names: "1", hideEmpty: true, pool: false, scale: "1", fmt: "png", titleScale: 100, subScale: 100, headGap: 100, labelPad: 12, ...saved };
   o.title = state.mode === "awards" && state.awards.scope ? `${state.awards.scope.toUpperCase()} AWARDS` : state.name;
   if (!EXPORT_STYLES[o.style]) o.style = "pastel";
   $("#exStyles").innerHTML = Object.entries(EXPORT_STYLES).map(([id, s]) =>
@@ -660,10 +675,12 @@ function openTierExport() {
     $("#exTitle").value = o.title; $("#exSub").value = o.subtitle; $("#exFoot").value = o.footer; $("#exSize").value = o.size; $("#exCard").value = o.card;
     $("#exScale").value = o.scale; $("#exFmt").value = o.fmt; $("#exNames").value = o.names; $("#exHide").checked = o.hideEmpty; $("#exPool").checked = o.pool;
     for (const [id, f] of [["#exTitleScale", "titleScale"], ["#exSubScale", "subScale"], ["#exHeadGap", "headGap"]]) { $(id).value = o[f]; $(id).nextElementSibling.textContent = o[f] + "%"; }
+    $("#exLabelPad").value = o.labelPad; $("#exLabelPad").nextElementSibling.textContent = o.labelPad + " px";
     $("#exHeroes").value = state.ui.heroines; $("#exHeroes").closest("label").hidden = state.kind === "games";
     $("#exFx").value = o.fx; $("#exFx").closest("label").hidden = state.mode !== "awards"; $("#exDesigns").hidden = state.mode !== "awards";
     $("#exCard").disabled = state.mode === "axis" || isScalesMode() || (o.size.startsWith("fix:") && state.mode !== "venn" && state.mode !== "awards");
     const noTier = state.mode !== "tier"; $("#exHide").closest("label").hidden = noTier && state.mode !== "awards"; $("#exPool").closest("label").hidden = noTier;
+    $("#exLabelPad").closest("label").hidden = noTier;
     $("#exHideT").textContent = state.mode === "awards" ? "Hide awards with no winners" : "Hide empty tiers";
   };
   sync();
@@ -681,8 +698,9 @@ function openTierExport() {
     if ($("#exHeroes").value !== state.ui.heroines) { state.ui.heroines = $("#exHeroes").value; save(); render(); }
     Object.assign(o, { title: $("#exTitle").value, subtitle: $("#exSub").value, footer: $("#exFoot").value, size: $("#exSize").value, card: $("#exCard").value,
       scale: $("#exScale").value, fmt: $("#exFmt").value, names: $("#exNames").value, hideEmpty: $("#exHide").checked, pool: $("#exPool").checked,
-      titleScale: +$("#exTitleScale").value, subScale: +$("#exSubScale").value, headGap: +$("#exHeadGap").value, fx: $("#exFx").value });
+      titleScale: +$("#exTitleScale").value, subScale: +$("#exSubScale").value, headGap: +$("#exHeadGap").value, labelPad: +$("#exLabelPad").value, fx: $("#exFx").value });
     for (const [id, f] of [["#exTitleScale", "titleScale"], ["#exSubScale", "subScale"], ["#exHeadGap", "headGap"]]) $(id).nextElementSibling.textContent = o[f] + "%";
+    $("#exLabelPad").nextElementSibling.textContent = o.labelPad + " px";
     $("#exCard").disabled = state.mode === "axis" || isScalesMode() || (o.size.startsWith("fix:") && state.mode !== "venn" && state.mode !== "awards"); soon();
   };
   $("#exStyles").onclick = (e) => { const b = e.target.closest("[data-style]"); if (!b) return; o.style = b.dataset.style; $$("[data-style]", dlg).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); soon(); };
