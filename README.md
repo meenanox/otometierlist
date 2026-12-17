@@ -1,14 +1,11 @@
 # Tier List Studio
-
 Character tier-list and Venn-diagram builder for otome / joseimuke fans. Pulls characters from [KoiLog](https://koilog.moe) and [VNDB](https://vndb.org).
 
-## Download (easiest)
+## How to Download (easiest)
 **[Download otometierlist.zip](https://github.com/meenanox/otometierlist/raw/main/otometierlist.zip)**, unzip it, and follow `HOW TO USE.txt` inside the `otometierlist` folder.
 You need [Python 3](https://www.python.org/downloads/) installed once (free; on Windows tick "Add python.exe to PATH").
 
 **Start:** double-click `start-tierlist.bat` (Windows) or run `./start-tierlist.sh` (Mac / Linux). It opens http://localhost:9100. No other packages needed.
-
-Maintainers: run `python make_zip.py` after changing the app and commit the refreshed zip.
 
 ## Import
 - **KoiLog user:** username or profile link (`koilog.moe/u/yourname`). Reads your games, route statuses and character ratings. Profile must be public.
@@ -28,11 +25,6 @@ Maintainers: run `python make_zip.py` after changing the app and commit the refr
   - The route list can show **all games, one game or several games**, and **Completed routes only** (KoiLog route status, or tick the ✓ yourself). Export works for all three in the 8 styles and 17 sizes. Scales are for characters, not the Games list.
 - **Venn diagram:** 2 or 3 circles with your own names and colours. Drop a character where circles overlap to put them in several groups. **Auto-fill from ratings** makes Looks / Personality / Voice circles from your 5★ aspect ratings.
 
-## Game tier lists
-Switch **Characters / Games** at the top for a second, separate list made of game covers from VNDB. Import by VN ids, a VNDB username or user id (choose which of their labels to use: played, finished only, wishlist, everything), or search by name. Your VNDB votes become ratings for **Auto-rank by rating**. Games get all three styles (tier list, Venn diagram, axis chart), the same customisation, and the same 8 export styles and 17 sizes. Each list keeps its own placements, and both are saved.
-
-## Heroines
-Heroines (the player character) are tagged on import: KoiLog "protagonist", VNDB "main". Importing adds love interests and heroines together with their games (the games also go into your Games list). Tick **Also add side characters** in the import box to include them too. Then use the cast menu above the pool (or **Characters shown** when exporting) to choose who appears: everyone, hide heroines, heroines only, love interests only, heroines + love interests, or side characters only. Each choice shows how many characters it matches. Heroines show a pink ♀ badge; double-click a card and choose Mark as heroine to change one by hand. Characters imported before roles were saved can be fixed with **More → Detect heroines for imported characters** (or the button shown when the filter is empty), or by importing again.
 
 ## Customise
 - **Layout:** pool beside or below the board, drag the divider (or use sliders) for pool width, card size on the board / in the pool / in the Venn, rank label width and text size, show or hide names on cards.
@@ -41,6 +33,3 @@ Heroines (the player character) are tagged on import: KoiLog "protagonist", VNDB
 
 ## Export
 8 styles (Pastel, Noir gold, Classic, Minimal, Neon, Washi, Midnight, Arcade), 17 sizes (auto-height widths 1000–3200, social posts and stories, wallpapers, A4 print), PNG / JPEG / WebP, 1–2× density, optional names. Rank label panels grow to fit the longest rank name (no more cut-off "Soulmate" on narrow styles), and **Rank label side padding** adds more room on both sides. Works for both tier lists and Venn diagrams.
-
-## Why a local server and not a bare `.html`
-KoiLog's API rejects requests from other origins and its pictures aren't canvas-safe, so `server.py` proxies the API and images (`/proxy/koilog`, `/proxy/img`). VNDB is called straight from the page. This also means the site can't run from plain static hosting such as GitHub Pages without a proxy in front of it.
